@@ -1,0 +1,320 @@
+global:
+  scrape_interval: 60s
+  scrape_timeout: 30s
+
+rule_files:
+  - alert.yml
+
+scrape_configs:
+  ##### Prometheus itself - START #####
+  - job_name: Prometheus
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - "prometheus:9090"
+  ##### Prometheus itself - END #####
+
+
+  ##### cadvisor - container metrics - START #####
+  - job_name: "cadvisor-acmealpha"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  - job_name: "cadvisor-acmebeta"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["10.0.0.11:8080"]
+  ##### cadvisor - container metrics - END #####
+
+
+  ##### GitLab metrics - START  #####
+  - job_name: 'gitlab'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['10.0.0.20:9168']
+        labels:
+          instance: gitlab.example.com
+          service: gitlab
+
+  # GitLab PostgreSQL metrics
+  - job_name: 'gitlab-postgres'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['10.0.0.20:9187']
+        labels:
+          instance: gitlab.example.com
+          service: gitlab-postgres
+
+  # GitLab Redis metrics
+  - job_name: 'gitlab-redis'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['10.0.0.20:9121']
+        labels:
+          instance: gitlab.example.com
+          service: gitlab-redis
+
+  # GitLab Node metrics
+  - job_name: 'gitlab-node'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['10.0.0.20:9100']
+        labels:
+          instance: gitlab.example.com
+          service: gitlab-node
+  ##### GitLab metrics - END #####
+
+
+alerting:
+  alertmanagers:
+    - scheme: http
+      static_configs:
+        - targets: ["alertmanager:9093"]
+
+
+##############################################################################
+##### STALE - all targets below point at 10.0.9.92, which is no    #####
+##### longer in use (acmealpha's current IP is 10.0.0.10).     #####
+##### Commented out until re-pointed at the correct host/IP.           #####
+##############################################################################
+
+#  ### legacy-web Machine itself ###
+#  - job_name: 'legacy-web'
+#    static_configs:
+#      - targets: ['10.0.9.92:9100']
+#
+#  ##### Laravel - App - START #####
+#  ### Acmealpha - START ###
+#  - job_name: "laravel-acme-dev"
+#    metrics_path: "/metrics"
+#    static_configs:
+#      - targets: ["10.0.9.92:9080"]
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "acme-dev"
+#
+#  - job_name: "laravel-acme-test"
+#    metrics_path: "/metrics"
+#    static_configs:
+#      - targets: ["10.0.9.92:7080"]
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "acme-test"
+#
+#  - job_name: "laravel-acme-prod"
+#    metrics_path: "/metrics"
+#    static_configs:
+#      - targets: ["10.0.9.92:6080"]
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "acme-prod"
+#  ### Acmealpha - END ###
+#  ##### Laravel - App - END #####
+#
+#  ##### Apache2 - Webserver - START #####
+#  ### Acmealpha - START ###
+#  - job_name: "apache2-acme-dev"
+#    metrics_path: "/metrics"
+#    static_configs:
+#      - targets: ["10.0.9.92:9151"]
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "acme-dev"
+#
+#  - job_name: "apache2-acme-test"
+#    metrics_path: "/metrics"
+#    static_configs:
+#      - targets: ["10.0.9.92:9152"]
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "acme-test"
+#
+#  - job_name: "apache2-acme-prod"
+#    metrics_path: "/metrics"
+#    static_configs:
+#      - targets: ["10.0.9.92:9153"]
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "acme-prod"
+#  ### Acmealpha - END ###
+#  ##### Apache2 - Webserver - END #####
+#
+#  ##### MSSQL - Databases - START #####
+#  - job_name: "mssql-db1-exporter"
+#    static_configs:
+#      - targets: ["10.0.9.92:4000"]
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "mssql-db1"
+#
+#  - job_name: "mssql-db2-exporter"
+#    static_configs:
+#      - targets: ["10.0.9.92:4001"]
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "mssql-db2"
+#
+#  - job_name: "mssql-db3-exporter"
+#    static_configs:
+#      - targets: ["10.0.9.92:4002"]
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "mssql-db3"
+#  ##### MSSQL - Databases - END #####
+#
+#  ##### PostgreSQL - Databases - START #####
+#  - job_name: "postgres-exporter-acme-test"
+#    static_configs:
+#      - targets: ["10.0.9.92:9189"]
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "postgres-acme-test"
+#
+#  - job_name: "postgres-exporter-acme-prod"
+#    static_configs:
+#      - targets: ["10.0.9.92:9186"]
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "postgres-acme-prod"
+#
+#  - job_name: "postgres-exporter-acmealpha"
+#    static_configs:
+#      - targets: ["10.0.9.92:9188"]
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "postgres-acmealpha"
+#  ##### PostgreSQL - Databases - END #####
+#
+#  ##### Redis - Cache - START #####
+#  - job_name: "redis-acme-dev"
+#    metrics_path: "/metrics"
+#    static_configs:
+#      - targets:
+#          - 10.0.9.92:9121
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "redis-acme-dev"
+#
+#  - job_name: "redis-acme-test"
+#    metrics_path: "/metrics"
+#    static_configs:
+#      - targets:
+#          - 10.0.9.92:9122
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "redis-acme-test"
+#
+#  - job_name: "redis-acme-prod"
+#    metrics_path: "/metrics"
+#    static_configs:
+#      - targets:
+#          - 10.0.9.92:9123
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "redis-acme-prod"
+#
+#  - job_name: "redis-acmealpha-dev"
+#    metrics_path: "/metrics"
+#    static_configs:
+#      - targets:
+#          - 10.0.9.92:9131
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "redis-acmealpha-dev"
+#
+#  - job_name: "redis-acmealpha-test"
+#    metrics_path: "/metrics"
+#    static_configs:
+#      - targets:
+#          - 10.0.9.92:9132
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "redis-acmealpha-test"
+#
+#  - job_name: "redis-acmealpha-prod"
+#    metrics_path: "/metrics"
+#    static_configs:
+#      - targets:
+#          - 10.0.9.92:9133
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "redis-acmealpha-prod"
+#
+#  - job_name: "redis-exporter"
+#    static_configs:
+#      - targets:
+#          - 10.0.9.92:9121
+#    relabel_configs:
+#      - source_labels: [__address__]
+#        target_label: instance
+#        regex: ".*"
+#        replacement: "redis-exporter"
+#  ##### Redis - Cache - END #####
+#
+#  ##### Laravel - App (old IP, already dead before the 10.0.9.92 move) #####
+#  #- job_name: "laravel-acme-dev"
+#  #  metrics_path: "/metrics"
+#  #  static_configs:
+#  #    - targets: ["10.0.8.6:9080"]
+#  #  relabel_configs:
+#  #    - source_labels: [__address__]
+#  #      target_label: instance
+#  #      regex: ".*"
+#  #      replacement: "acme-dev"
+#  #
+#  #- job_name: "laravel-acme-test"
+#  #  metrics_path: "/metrics"
+#  #  static_configs:
+#  #    - targets: ["10.0.8.6:7080"]
+#  #  relabel_configs:
+#  #    - source_labels: [__address__]
+#  #      target_label: instance
+#  #      regex: ".*"
+#  #      replacement: "acme-test"
+#  #
+#  #- job_name: "laravel-acme-prod"
+#  #  metrics_path: "/metrics"
+#  #  static_configs:
+#  #    - targets: ["10.0.8.6:6080"]
+#  #  relabel_configs:
+#  #    - source_labels: [__address__]
+#  #      target_label: instance
+#  #      regex: ".*"
+#  #      replacement: "acme-prod"

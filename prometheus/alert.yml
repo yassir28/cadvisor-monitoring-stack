@@ -1,0 +1,111 @@
+groups:
+  - name: ContainerAlerts
+    rules:
+      # Fires if any container (either host) stops reporting to cadvisor for 2m+.
+      # Catches crashes, OOM-kills, manual stops - anything that makes a container disappear.
+      - alert: ContainerDown
+        expr: sum by (name, job) (time() - container_last_seen{image!=""}) > 60
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.name }} is down ({{ $labels.job }})"
+
+      # Fires if a whole cadvisor exporter goes unreachable for 2m+.
+      # This is the "monitoring itself is blind" alert - if this fires, ContainerDown
+      # for that host can't be trusted either, since there's no data coming in.
+      - alert: CadvisorDown
+        expr: up{job=~"cadvisor.*"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "cadvisor exporter {{ $labels.job }} is unreachable - container monitoring is blind"
+
+      # --- acmealpha, non-database containers ---
+      # Everything on acmealpha except *-postgresql-primary and elasticsearch (those
+      # get their own rule below - both run heavier/hotter than a typical app container).
+      - alert: HighCPU_Alpha_Apps
+        expr: sum by (name, job) (rate(container_cpu_user_seconds_total{image!="",job="cadvisor-acmealpha",name!~".*postgresql-primary|.*elasticsearch"}[5m]) * 100) > 250
+        for: 5m
+        labels:
+          severity: warning
+          category: resource
+        annotations:
+          summary: "Container {{ $labels.name }} CPU at {{ $value | humanize }}% (acmealpha)"
+
+      - alert: HighMemory_Alpha_Apps
+        expr: sum by (name, job) (container_memory_usage_bytes{image!="",job="cadvisor-acmealpha",name!~".*postgresql-primary|.*elasticsearch"}) > 6442450944
+        for: 5m
+        labels:
+          severity: warning
+          category: resource
+        annotations:
+          summary: "Container {{ $labels.name }} memory at {{ $value | humanize1024 }}B (acmealpha)"
+
+      # --- acmebeta, non-database containers ---
+      # Same idea as above, mirrored for acmebeta.
+      - alert: HighCPU_Beta_Apps
+        expr: sum by (name, job) (rate(container_cpu_user_seconds_total{image!="",job="cadvisor-acmebeta",name!~".*postgresql-primary"}[5m]) * 100) > 250
+        for: 5m
+        labels:
+          severity: warning
+          category: resource
+        annotations:
+          summary: "Container {{ $labels.name }} CPU at {{ $value | humanize }}% (acmebeta)"
+
+      - alert: HighMemory_Beta_Apps
+        expr: sum by (name, job) (container_memory_usage_bytes{image!="",job="cadvisor-acmebeta",name!~".*postgresql-primary"}) > 6442450944
+        for: 5m
+        labels:
+          severity: warning
+          category: resource
+        annotations:
+          summary: "Container {{ $labels.name }} memory at {{ $value | humanize1024 }}B (acmebeta)"
+
+      # --- acmealpha, database containers ---
+      # acme-test-postgresql-primary and acme-prod-elasticsearch - grouped together
+      # since elasticsearch runs at a similar load profile to the DB on this host (~3 GB
+      # baseline). Threshold set relative to the heavier of the two (~4 GB Postgres) -
+      # 8 GB memory / 400% CPU gives headroom above normal, below what would indicate
+      # a real leak or runaway query/indexing load.
+      - alert: HighCPU_Alpha_DB
+        expr: sum by (name, job) (rate(container_cpu_user_seconds_total{image!="",job="cadvisor-acmealpha",name=~".*postgresql-primary|.*elasticsearch"}[5m]) * 100) > 400
+        for: 5m
+        labels:
+          severity: warning
+          category: resource
+        annotations:
+          summary: "DB {{ $labels.name }} CPU at {{ $value | humanize }}% (acmealpha)"
+
+      - alert: HighMemory_Alpha_DB
+        expr: sum by (name, job) (container_memory_usage_bytes{image!="",job="cadvisor-acmealpha",name=~".*postgresql-primary|.*elasticsearch"}) > 8589934592
+        for: 5m
+        labels:
+          severity: warning
+          category: resource
+        annotations:
+          summary: "DB {{ $labels.name }} memory at {{ $value | humanize1024 }}B (acmealpha)"
+
+
+      # --- acmebeta, database containers ---
+      # acme-dev-postgresql-primary and acme-prod-postgresql-primary.
+      # These normally run around ~24 GB (large shared_buffers), so the threshold is
+      # much higher than the alpha DB rule (~1.25x observed baseline, not a flat number).
+      - alert: HighCPU_Beta_DB
+        expr: sum by (name, job) (rate(container_cpu_user_seconds_total{image!="",job="cadvisor-acmebeta",name=~".*postgresql-primary"}[5m]) * 100) > 400
+        for: 5m
+        labels:
+          severity: warning
+          category: resource
+        annotations:
+          summary: "DB {{ $labels.name }} CPU at {{ $value | humanize }}% (acmebeta)"
+
+      - alert: HighMemory_Beta_DB
+        expr: sum by (name, job) (container_memory_usage_bytes{image!="",job="cadvisor-acmebeta",name=~".*postgresql-primary"}) > 32212254720
+        for: 5m
+        labels:
+          severity: warning
+          category: resource
+        annotations:
+          summary: "DB {{ $labels.name }} memory at {{ $value | humanize1024 }}B (acmebeta)"

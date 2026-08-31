@@ -1,0 +1,46 @@
+route:
+  receiver: 'default-group'
+  repeat_interval: 4h
+  group_by: [ alertname ]
+  routes:
+    - match:
+        category: resource
+      receiver: 'group1'
+      continue: false
+
+receivers:
+  - name: 'default-group'
+    email_configs:
+      - smarthost: 'mail.example.com:25'
+        from: 'monitoring@example.com'
+        to: 'alice.admin@example.com'
+        require_tls: false
+        send_resolved: true
+      - smarthost: 'mail.example.com:25'
+        from: 'monitoring@example.com'
+        to: 'bob.ops@example.com'
+        require_tls: false
+        send_resolved: true
+      - smarthost: 'mail.example.com:25'
+        from: 'monitoring@example.com'
+        to: 'carol.lead@example.com'
+        require_tls: false
+        send_resolved: true
+
+  - name: 'group1'
+    email_configs:
+      - smarthost: 'mail.example.com:25'
+        from: 'monitoring@example.com'
+        to: 'dave.dev@example.com'
+        require_tls: false
+        send_resolved: true
+      - smarthost: 'mail.example.com:25'
+        from: 'monitoring@example.com'
+        to: 'carol.lead@example.com'
+        require_tls: false
+        send_resolved: true
+      - smarthost: 'mail.example.com:25'
+        from: 'monitoring@example.com'
+        to: 'alice.admin@example.com'
+        require_tls: false
+        send_resolved: true        

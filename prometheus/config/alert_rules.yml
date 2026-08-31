@@ -1,0 +1,29 @@
+groups:
+- name: containers
+  rules:
+  - alert: ContainerDown
+    expr: up{job="containers"} == 0
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Container down (instance {{ $labels.instance }})"
+      description: "Container has been down for more than 1 minute."
+
+  - alert: HighCPUUsage
+    expr: rate(process_cpu_seconds_total[5m]) * 100 > 80
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "High CPU usage (instance {{ $labels.instance }})"
+      description: "Container CPU usage is above 80% for more than 5 minutes."
+
+  - alert: HighMemoryUsage
+    expr: (process_resident_memory_bytes / container_memory_usage_bytes) * 100 > 80
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: "High memory usage (instance {{ $labels.instance }})"
+      description: "Container memory usage is above 80% for more than 5 minutes."

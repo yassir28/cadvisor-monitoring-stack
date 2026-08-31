@@ -1,0 +1,10 @@
+# Runtime state — never commit
+**/data/
+grafana/data/
+prometheus/data/
+alertmanager/data/
+*.db
+
+# Local overrides / real secrets
+stack.env.local
+*.local

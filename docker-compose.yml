@@ -1,0 +1,65 @@
+version: '3'
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - ${PROMETHEUS_PORT}:9090
+    volumes:
+      - ${PROMETHEUS_DIR}:/etc/prometheus
+      - ${PROMETHEUS_DATA_DIR}:/prometheus
+    command: --web.enable-lifecycle --config.file=/etc/prometheus/prometheus.yml --web.external-url=https://monitoring.example.com
+    networks:
+      - network_name
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - ${GRAFANA_PORT}:3000
+    restart: unless-stopped
+    volumes:
+      - ${GRAFANA_DIR}:/etc/grafana/provisioning/datasources
+      - ${GRAFANA_DATA_DIR}:/var/lib/grafana
+    networks:
+      - network_name
+      
+  alertmanager:
+    image: prom/alertmanager:latest
+    restart: unless-stopped
+    ports:
+      - ${ALERTMANAGER_PORT}:9093
+    volumes:
+      - ${ALERTMANAGER_DIR}:/config
+      - ${ALERTMANAGER_DATA_DIR}:/data
+    command: --config.file=/config/alertmanager.yml --log.level=debug --cluster.listen-address=""
+    networks:
+      - network_name    
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: cadvisor
+    restart: unless-stopped
+    privileged: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    networks:
+      - network_name
+
+
+
+networks:
+    network_name:
+        name: ${NETWORK_NAME}
+        ipam:
+            driver: default
+            config:
+                - subnet: ${NETWORK_IP_RANGE}
+                  gateway: ${NETWORK_GATEWAY}
+                  
+volumes:
+  prometheus-data:
+  grafana-data:
+  alertmanager-data:
