@@ -103,6 +103,34 @@ sudo chown svcuser:svcuser /path/to/file
    - Alertmanager: **no live reload support** — needs `docker restart monitoring-alertmanager-1`. A plain restart doesn't touch the container definition, network alias, or Compose tracking, so it's safe.
 6. **Verify it actually took effect** — check `/api/v1/rules` (Prometheus) or `/api/v2/status` (Alertmanager, shows the config it's *actually running*, not just what's on disk) before calling it done.
 
+### Grafana: cadvisor dashboards for both hosts (import by ID)
+
+The container dashboards weren't hand-built — they were imported from grafana.com by
+dashboard ID and pointed at the Prometheus datasource. Everything lands in `grafana.db`,
+so it's UI work, not a file in this repo.
+
+1. **Grafana → Dashboards → New → Import.**
+2. Enter the dashboard **ID** in "Import via grafana.com" and click **Load**:
+   - `14282` — *Cadvisor exporter* (current one in use; per-container CPU/memory/network/disk)
+   - `893` — *Docker and system monitoring* (kept as an alternate view)
+3. On the import screen, set **Prometheus** as the datasource (there's only the one,
+   created manually through the UI — `grafana/provisioning/datasources/` is empty).
+4. **Covering both acmealpha and acmebeta:** cadvisor runs once per host and Prometheus
+   scrapes each as a separate job (`cadvisor-acmealpha`, `cadvisor-acmebeta`), so both
+   hosts' series are already in Prometheus. The imported dashboard exposes a template
+   variable (`job` / `instance`, depending on the dashboard) at the top — switch hosts
+   with that dropdown, or open the same dashboard twice and pin each copy to one host.
+   If the variable only offers one host, edit it (Dashboard settings → Variables) so its
+   query is `label_values(container_last_seen, job)` and it isn't filtered to a single value.
+5. **Fix up the JSON Model.** The stock dashboard didn't work as-imported — it needed
+   hand-edits via **Dashboard settings → JSON Model**: repointing hard-coded `datasource`
+   references (old UID / `${DS_PROMETHEUS}` placeholders) to this Prometheus datasource,
+   and adjusting the template-variable queries / panel exprs so the `job`/`instance` labels
+   match what `cadvisor-acmealpha` and `cadvisor-acmebeta` actually emit here. Paste the
+   corrected JSON back in the same dialog and apply.
+6. **Save.** It's now persisted in `grafana.db`; re-importing the same ID later prompts to
+   overwrite and loses these JSON edits, so bump the dashboard name/UID once it's customized.
+
 ### Hard rule
 Never `docker rm -f` + `docker run` to patch a container that's managed by the Portainer Compose stack (Prometheus, Grafana, Alertmanager, cadvisor). It loses the Compose-derived network alias (broke Grafana→Prometheus DNS resolution once, mid-session), and the next Portainer redeploy hits a naming conflict and half-deploys the stack. Any change that needs a new container flag goes into the compose file's `command:`, followed by a Portainer redeploy — not a live `docker run`.
 
